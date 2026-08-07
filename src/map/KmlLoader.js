@@ -1,4 +1,5 @@
 import omnivore from "leaflet-omnivore"
+import FeatureRepository from "../store/FeatureRepository";
 
 import { classifyFeature } from "../services/ClassificationService"
 
@@ -50,6 +51,23 @@ export async function loadProject(map){
                     area
 
                 })
+                FeatureRepository.add({
+
+    id: crypto.randomUUID(),
+
+    name: feature.properties?.name || "Unnamed",
+
+    type,
+
+    area,
+
+    geometry: feature.geometry,
+
+    properties: feature.properties,
+
+    layer: l
+
+});
 
                 switch(type){
 
@@ -76,6 +94,11 @@ export async function loadProject(map){
 
             })
 
+            console.log("========== FEATURE REPOSITORY ==========");
+
+    console.table(FeatureRepository.summary());
+
+    console.log(FeatureRepository.getAll());
             resolve(summary)
 
         })
