@@ -7,7 +7,8 @@ import GeometryPartitionEngine
     from "./partition/GeometryPartitionEngine";
 import PartitionRegionEngine
     from "./partition/PartitionRegionEngine"; 
-
+import RecursivePartitionEngine
+    from "./partition/RecursivePartitionEngine";
 
 class LandPartitionOptimizer {
 
@@ -135,6 +136,56 @@ class LandPartitionOptimizer {
         candidates
 
     };
+
+}
+generateRecursivePlans(
+    analysis,
+    targetArea
+) {
+
+    const boundary =
+        analysis?.boundary?.[0];
+
+    if (!boundary) {
+
+        return {
+
+            status:
+                "NO_BOUNDARY",
+
+            plans: []
+
+        };
+
+    }
+
+
+    const houses =
+        analysis?.houses || [];
+
+
+    const otherOwners =
+        analysis?.otherOwners || [];
+
+
+    const wells =
+        analysis?.wells || [];
+
+
+    return RecursivePartitionEngine
+        .generatePlans({
+
+            boundary,
+
+            targetArea,
+
+            houses,
+
+            otherOwners,
+
+            wells
+
+        });
 
 }
 evaluateGeometryCandidates(
@@ -512,59 +563,66 @@ evaluateGeometryCandidates(
 
                 model.target.targetArea
 
-            );    
+            );  
+            const recursivePlans =
+        this.generateRecursivePlans(
+            analysis,
+            model.target.targetArea
+        );     
 
-            return {
+    return {
 
-            version:
-                "2.0",
+    version:
+        "2.2",
 
-            status:
-                "READY_FOR_PARTITION",
+    status:
+        "RECURSIVE_PARTITION_READY",
 
-            target:
-                model.target,
+    target:
+        model.target,
 
-            slots,
+    slots,
 
-            geometryCandidates: {
+    geometryCandidates: {
 
-                ...geometryCandidates,
+        ...geometryCandidates,
 
-                evaluated:
-                    evaluatedCandidates
+        evaluated:
+            evaluatedCandidates
 
-            },
+    },
 
-            sourceData: {
+    recursivePlans,
 
-                existingShareCount:
-                    model.existingShares.length,
+    sourceData: {
 
-                undividedParcelCount:
-                    model.undividedLand.length,
+        existingShareCount:
+            model.existingShares.length,
 
-                roadCount:
-                    model.roads.length,
+        undividedParcelCount:
+            model.undividedLand.length,
 
-                waterResourceCount:
-                    model.wells.length,
+        roadCount:
+            model.roads.length,
 
-                houseCount:
-                    model.houses.length,
+        waterResourceCount:
+            model.wells.length,
 
-                treeCount:
-                    model.trees.length
+        houseCount:
+            model.houses.length,
 
-            },
+        treeCount:
+            model.trees.length
 
-            constraints:
-                model.constraints,
+    },
 
-            topology:
-                model.topology
+    constraints:
+        model.constraints,
 
-        };
+    topology:
+        model.topology
+
+};
 
     }
 

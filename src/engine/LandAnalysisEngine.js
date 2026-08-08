@@ -962,6 +962,122 @@ console.table(
 
 );
 
+/*
+RECURSIVE 6-SHARE PARTITION"
+* */
+console.log(
+    "======================================"
+);
+
+console.log(
+    "RECURSIVE 6-SHARE PARTITION"
+);
+
+console.log(
+    "======================================"
+);
+
+
+const recursivePlans =
+    analysis
+        ?.optimizer
+        ?.recursivePlans;
+
+
+console.log(
+    "Status:",
+    recursivePlans?.status
+);
+
+
+console.log(
+    "States Evaluated:",
+    recursivePlans?.statesEvaluated
+);
+
+
+console.log(
+    "Total Complete Plans:",
+    recursivePlans?.totalPlans
+);
+
+
+if (
+    recursivePlans?.plans?.length
+) {
+
+    console.table(
+
+        recursivePlans.plans
+            .slice(0, 10)
+            .map(
+                (plan, index) => ({
+
+                    rank:
+                        index + 1,
+
+                    finalScore:
+                        Number(
+                            plan.finalScore
+                        ).toFixed(2),
+
+                    regions:
+                        plan.regions.length,
+
+                    depth:
+                        plan.depth,
+
+                    steps:
+                        plan.history.length
+
+                })
+            )
+
+    );
+
+
+    const bestPlan =
+        recursivePlans.plans[0];
+
+
+    console.log(
+        "BEST 6-SHARE PLAN:",
+        bestPlan
+    );
+
+
+    console.table(
+
+        bestPlan.regions.map(
+            (region, index) => ({
+
+                share:
+                    index + 1,
+
+                acres:
+                    Number(
+                        region.usableArea
+                    ).toFixed(3),
+
+                target:
+                    Number(
+                        region.targetArea
+                    ).toFixed(3),
+
+                difference:
+                    Number(
+                        Math.abs(
+                            region.usableArea -
+                            region.targetArea
+                        )
+                    ).toFixed(3)
+
+            })
+        )
+
+    );
+
+}
         /*
          * Feature counts
          */
