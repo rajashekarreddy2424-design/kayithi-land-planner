@@ -720,6 +720,247 @@ class LandAnalysisEngine {
 
         });
 
+        /*
+        geometry-candidate
+        */
+
+
+        console.log(
+    "======================================"
+);
+
+console.log(
+    "GEOMETRY PARTITION CANDIDATES"
+);
+
+console.log(
+    "======================================"
+);
+
+console.table({
+
+    "Total Candidates":
+        analysis.optimizer
+            .geometryCandidates
+            .totalCandidates,
+
+    "Valid Candidates":
+        analysis.optimizer
+            .geometryCandidates
+            .validCandidates,
+
+    Status:
+        analysis.optimizer
+            .geometryCandidates
+            .status
+
+});
+
+
+console.table(
+
+    analysis
+        .optimizer
+        .geometryCandidates
+        .evaluated
+        .filter(
+            candidate =>
+                candidate
+                    .regionAnalysis
+                    ?.valid
+        )
+        .map(
+            candidate => {
+
+                const result =
+                    candidate
+                        .regionAnalysis;
+
+                const split =
+                    result.bestSplit;
+
+
+                return {
+
+                    orientation:
+                        candidate.orientation,
+
+                    position:
+                        Number(
+                            candidate.position
+                        ).toFixed(6),
+
+                    regionA:
+                        Number(
+                            result.regionAArea
+                        ).toFixed(3),
+
+                    regionB:
+                        Number(
+                            result.regionBArea
+                        ).toFixed(3),
+
+                    sharesA:
+                        split.sharesA,
+
+                    sharesB:
+                        split.sharesB,
+
+                    targetA:
+                        Number(
+                            split.targetA
+                        ).toFixed(3),
+
+                    targetB:
+                        Number(
+                            split.targetB
+                        ).toFixed(3),
+
+                    error:
+                        Number(
+                            split.totalError
+                        ).toFixed(2),
+
+                    score:
+                        Number(
+                            result.balanceScore
+                        ).toFixed(2)
+
+                };
+
+            }
+        )
+
+);
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "PARTITION REGION ANALYSIS"
+);
+
+console.log(
+    "======================================"
+);
+
+
+console.table(
+
+    analysis
+        .optimizer
+        .geometryCandidates
+        .evaluated
+        .filter(
+            candidate =>
+                candidate
+                    .regionAnalysis
+                    ?.valid
+        )
+        .map(
+            candidate => {
+
+                const result =
+                    candidate.regionAnalysis;
+
+                const split =
+                    result.bestSplit;
+
+
+                return {
+
+                    orientation:
+                        candidate.orientation,
+
+                    position:
+                        Number(
+                            candidate.position
+                        ).toFixed(6),
+
+
+                    /*
+                     * Actual areas created by this cut
+                     */
+
+                    regionA:
+                        Number(
+                            result.regionAArea
+                        ).toFixed(3),
+
+                    regionB:
+                        Number(
+                            result.regionBArea
+                        ).toFixed(3),
+
+
+                    /*
+                     * How many of the final six shares
+                     * this region could represent.
+                     */
+
+                    sharesA:
+                        split?.sharesA ?? "-",
+
+                    sharesB:
+                        split?.sharesB ?? "-",
+
+
+                    /*
+                     * Expected area for each side.
+                     */
+
+                    targetA:
+                        Number(
+                            split?.targetA ?? 0
+                        ).toFixed(3),
+
+                    targetB:
+                        Number(
+                            split?.targetB ?? 0
+                        ).toFixed(3),
+
+
+                    /*
+                     * Area error.
+                     */
+
+                    differenceA:
+                        Number(
+                            split?.differenceA ?? 0
+                        ).toFixed(3),
+
+                    differenceB:
+                        Number(
+                            split?.differenceB ?? 0
+                        ).toFixed(3),
+
+
+                    /*
+                     * Combined percentage error.
+                     */
+
+                    error:
+                        Number(
+                            split?.totalError ?? 0
+                        ).toFixed(2),
+
+
+                    /*
+                     * Final balance score.
+                     */
+
+                    balanceScore:
+                        Number(
+                            result.balanceScore ?? 0
+                        ).toFixed(2)
+
+                };
+
+            }
+        )
+
+);
 
         /*
          * Feature counts

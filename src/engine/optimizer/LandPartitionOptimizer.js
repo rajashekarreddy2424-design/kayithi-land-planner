@@ -3,6 +3,10 @@ import TargetShareEngine
 
 import ShareScore
     from "./scoring/ShareScore";
+import GeometryPartitionEngine
+    from "./partition/GeometryPartitionEngine";
+import PartitionRegionEngine
+    from "./partition/PartitionRegionEngine"; 
 
 
 class LandPartitionOptimizer {
@@ -72,7 +76,308 @@ class LandPartitionOptimizer {
         };
 
     }
+    generateGeometryCandidates(
+    analysis
+) {
 
+    const boundary =
+        analysis?.boundary?.[0];
+
+    if (!boundary) {
+
+        return {
+
+            status:
+                "NO_BOUNDARY",
+
+            candidates: []
+
+        };
+
+    }
+
+
+    const houses =
+        analysis?.houses || [];
+
+
+    const candidates =
+        GeometryPartitionEngine
+            .generateCandidates({
+
+                boundary,
+
+                houses,
+
+                sampleCount: 12
+
+            });
+
+
+    const validCandidates =
+        candidates.filter(
+            candidate =>
+                candidate.valid
+        );
+
+
+    return {
+
+        status:
+            "CANDIDATES_GENERATED",
+
+        totalCandidates:
+            candidates.length,
+
+        validCandidates:
+            validCandidates.length,
+
+        candidates
+
+    };
+
+}
+evaluateGeometryCandidates(
+    analysis,
+    candidates,
+    targetArea
+) {
+
+    const boundary =
+        analysis?.boundary?.[0];
+
+    const otherOwners =
+        analysis?.otherOwners || [];
+
+    const resources =
+        analysis?.wells || [];
+
+
+    /*
+     * We have six final shares.
+     *
+     * A first cut can represent:
+     *
+     * 1 + 5 shares
+     * 2 + 4 shares
+     * 3 + 3 shares
+     * 4 + 2 shares
+     * 5 + 1 shares
+     *
+     * Therefore we evaluate the two regions against
+     * the number of shares they are expected to contain.
+     */
+
+    const SHARE_COUNT = 6;
+
+
+    return candidates.map(
+        candidate => {
+
+            if (
+                !candidate.valid
+            ) {
+
+                return {
+
+                    ...candidate,
+
+                    regionAnalysis: {
+
+                        valid: false,
+
+                        reason:
+                            candidate.reason
+
+                    }
+
+                };
+
+            }
+
+
+            /*
+             * Calculate the two regions.
+             */
+
+            const regionResult =
+                PartitionRegionEngine
+                    .analyzeCut({
+
+                        boundary,
+
+                        cut:
+                            candidate.geometry,
+
+                        otherOwners,
+
+                        resources
+
+                    });
+
+
+            if (
+                !regionResult.valid
+            ) {
+
+                return {
+
+                    ...candidate,
+
+                    regionAnalysis:
+                        regionResult
+
+                };
+
+            }
+
+
+            const regionA =
+                regionResult.regionA;
+
+            const regionB =
+                regionResult.regionB;
+
+
+            /*
+             * Find the best possible distribution of
+             * the six final shares between the two regions.
+             */
+
+            let bestOption = null;
+
+
+            for (
+                let sharesA = 1;
+                sharesA < SHARE_COUNT;
+                sharesA++
+            ) {
+
+                const sharesB =
+                    SHARE_COUNT -
+                    sharesA;
+
+
+                const targetA =
+                    targetArea *
+                    sharesA;
+
+                const targetB =
+                    targetArea *
+                    sharesB;
+
+
+                const differenceA =
+                    Math.abs(
+                        regionA.usableArea -
+                        targetA
+                    );
+
+
+                const differenceB =
+                    Math.abs(
+                        regionB.usableArea -
+                        targetB
+                    );
+
+
+                const percentageA =
+                    targetA > 0
+                        ? (
+                            differenceA /
+                            targetA
+                        ) * 100
+                        : 100;
+
+
+                const percentageB =
+                    targetB > 0
+                        ? (
+                            differenceB /
+                            targetB
+                        ) * 100
+                        : 100;
+
+
+                const totalError =
+                    percentageA +
+                    percentageB;
+
+
+                if (
+                    !bestOption ||
+                    totalError <
+                        bestOption.totalError
+                ) {
+
+                    bestOption = {
+
+                        sharesA,
+
+                        sharesB,
+
+                        targetA,
+
+                        targetB,
+
+                        differenceA,
+
+                        differenceB,
+
+                        percentageA,
+
+                        percentageB,
+
+                        totalError
+
+                    };
+
+                }
+
+            }
+
+
+            /*
+             * Convert error into a score.
+             */
+
+            const balanceScore =
+                Math.max(
+                    0,
+                    100 -
+                    bestOption.totalError
+                );
+
+
+            return {
+
+                ...candidate,
+
+                regionAnalysis: {
+
+                    ...regionResult,
+
+                    targetArea,
+
+                    regionAArea:
+                        regionA.usableArea,
+
+                    regionBArea:
+                        regionB.usableArea,
+
+                    bestSplit:
+                        bestOption,
+
+                    balanceScore
+
+                }
+
+            };
+
+        }
+    );
+
+}
 
     /**
      * Create six target share slots.
@@ -194,9 +499,22 @@ class LandPartitionOptimizer {
             this.createShareSlots(
                 model.target
             );
+        const geometryCandidates =
+            this.generateGeometryCandidates(
+                analysis
+            );
+        const evaluatedCandidates =
+            this.evaluateGeometryCandidates(
 
+                analysis,
 
-        return {
+                geometryCandidates.candidates,
+
+                model.target.targetArea
+
+            );    
+
+            return {
 
             version:
                 "2.0",
@@ -208,6 +526,15 @@ class LandPartitionOptimizer {
                 model.target,
 
             slots,
+
+            geometryCandidates: {
+
+                ...geometryCandidates,
+
+                evaluated:
+                    evaluatedCandidates
+
+            },
 
             sourceData: {
 
