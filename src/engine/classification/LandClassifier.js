@@ -32,7 +32,16 @@ class LandClassifier {
             .map(value => this.normalize(value));
 
         const text = values.join(" ");
-
+        // HOUSE / BUILDING
+if (
+    text.includes("house") ||
+    text.includes("houses") ||
+    text.includes("building") ||
+    text.includes("home") ||
+    text.includes("residence")
+) {
+    return "HOUSE";
+}   
         // ROAD
         if (
             text.includes("road") ||

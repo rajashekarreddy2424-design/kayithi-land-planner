@@ -13,6 +13,14 @@ import RoadAnalysis
 import WaterAnalysis
     from "./analysis/WaterAnalysis";
 
+import TopologyEngine
+    from "./topology/TopologyEngine";
+
+import ConstraintEngine
+    from "./constraints/ConstraintEngine";
+import LandPartitionOptimizer
+    from "./optimizer/LandPartitionOptimizer";
+
 
 class LandAnalysisEngine {
 
@@ -21,8 +29,11 @@ class LandAnalysisEngine {
         const rawFeatures =
             FeatureRepository.getAll();
 
+
         /*
-         * First classify every feature.
+         * ============================================================
+         * 1. CLASSIFY ALL FEATURES
+         * ============================================================
          */
 
         const features =
@@ -31,11 +42,9 @@ class LandAnalysisEngine {
 
                     const type =
                         raw.type ||
-                        LandClassifier.classify(
-                            raw
-                        );
+                        LandClassifier.classify(raw);
 
-                    const area =
+                    const calculatedArea =
                         this.calculateArea(
                             raw,
                             type
@@ -47,8 +56,7 @@ class LandAnalysisEngine {
 
                         type,
 
-                        calculatedArea:
-                            area
+                        calculatedArea
 
                     };
 
@@ -57,7 +65,9 @@ class LandAnalysisEngine {
 
 
         /*
-         * Separate features.
+         * ============================================================
+         * 2. SEPARATE FEATURES
+         * ============================================================
          */
 
         const boundary =
@@ -103,9 +113,16 @@ class LandAnalysisEngine {
                 f => f.type === "TREE"
             );
 
+        const houses =
+            features.filter(
+                f => f.type === "HOUSE"
+            );
+
 
         /*
-         * Calculate land totals.
+         * ============================================================
+         * 3. CALCULATE LAND TOTALS
+         * ============================================================
          */
 
         const totalBoundaryArea =
@@ -150,18 +167,56 @@ class LandAnalysisEngine {
 
 
         /*
-         * Parcel road analysis.
+         * ============================================================
+         * 4. CREATE PARCEL RECORDS
+         * ============================================================
+         *
+         * IMPORTANT:
+         * We explicitly preserve "type" here because the topology
+         * engine needs to know that these are SHARE polygons.
          */
 
         const parcelRecords =
             shares.map(
                 share => ({
 
-                    id: share.id,
+                    id:
+                        share.id,
 
-                    name: share.name,
+                    name:
+                        share.name,
 
-                    feature: share
+                    type:
+                        share.type,
+
+                    feature:
+                        share
+
+                })
+            );
+
+
+        /*
+         * ============================================================
+         * 5. ROAD ACCESS ANALYSIS
+         * ============================================================
+         */
+
+        const roadRecords =
+            roads.map(
+                road => ({
+
+                    id:
+                        road.id,
+
+                    name:
+                        road.name,
+
+                    type:
+                        road.type,
+
+                    feature:
+                        road
 
                 })
             );
@@ -170,35 +225,31 @@ class LandAnalysisEngine {
         const roadAccess =
             RoadAnalysis.analyzeParcels(
                 parcelRecords,
-                roads.map(
-                    road => ({
-
-                        id: road.id,
-
-                        name: road.name,
-
-                        feature: road
-
-                    })
-                )
+                roadRecords
             );
 
 
         /*
-         * Water analysis.
+         * ============================================================
+         * 6. WATER RESOURCE ANALYSIS
+         * ============================================================
          */
 
         const waterResources =
             wells.map(
                 well => ({
 
-                    id: well.id,
+                    id:
+                        well.id,
 
-                    name: well.name,
+                    name:
+                        well.name,
 
-                    type: well.type,
+                    type:
+                        well.type,
 
-                    feature: well
+                    feature:
+                        well
 
                 })
             );
@@ -212,15 +263,132 @@ class LandAnalysisEngine {
 
 
         /*
-         * Final analysis object.
+         * ============================================================
+         * 7. TOPOLOGY
+         * ============================================================
+         */
+
+        const topology =
+            TopologyEngine.buildTopology({
+
+                parcels:
+                    parcelRecords,
+
+                roads:
+                    roadRecords,
+
+                resources:
+                    waterResources
+
+            });
+
+
+        /*
+         * ============================================================
+         * 8. TOPOLOGY DIAGNOSTIC
+         * ============================================================
+         *
+         * This tells us exactly what geometry is reaching the
+         * topology engine.
+         *
+         * We need this information before implementing the
+         * six-way land partition algorithm.
+         */
+
+        console.log(
+            "========== TOPOLOGY DIAGNOSTIC =========="
+        );
+
+        console.log(
+            "Total parcels:",
+            parcelRecords.length
+        );
+
+        console.log(
+            "Valid polygon parcels:",
+            topology.parcelCount
+        );
+
+        console.log(
+            "Ignored parcels:",
+            topology.ignoredParcelCount
+        );
+
+        console.table(
+            parcelRecords.map(
+                parcel => ({
+
+                    name:
+                        parcel.name,
+
+                    type:
+                        parcel.type,
+
+                    geometry:
+                        parcel.feature
+                            ?.geometry
+                            ?.type,
+
+                    validPolygon:
+                        TopologyEngine.isPolygon(
+                            parcel
+                        )
+
+                })
+            )
+        );
+
+
+        /*
+         * ============================================================
+         * 9. CONSTRAINT ENGINE
+         * ============================================================
+         */
+
+        const constraints =
+            ConstraintEngine.buildConstraints({
+
+                boundary,
+
+                shares,
+
+                undivided,
+
+                otherOwners,
+
+                roads,
+
+                resources:
+                    wells,
+
+                trees,
+
+                houses,
+
+                roadAnalysis:
+                    roadAccess
+
+            });
+
+
+        /*
+         * ============================================================
+         * 10. FINAL ANALYSIS OBJECT
+         * ============================================================
          */
 
         const analysis = {
 
-            version: "2.0",
+            version:
+                "2.0",
 
             generatedAt:
                 new Date().toISOString(),
+
+
+            /*
+             * Raw / classified features
+             */
 
             features,
 
@@ -240,6 +408,13 @@ class LandAnalysisEngine {
 
             trees,
 
+            houses,
+
+
+            /*
+             * Area calculations
+             */
+
             totals: {
 
                 totalBoundaryArea,
@@ -257,6 +432,11 @@ class LandAnalysisEngine {
                 difference
 
             },
+
+
+            /*
+             * Road analysis
+             */
 
             roadAnalysis: {
 
@@ -277,12 +457,36 @@ class LandAnalysisEngine {
 
             },
 
+
+            /*
+             * Water analysis
+             */
+
             waterAnalysis: {
 
                 parcels:
                     waterAccess
 
             },
+
+
+            /*
+             * Topology
+             */
+
+            topology,
+
+
+            /*
+             * Constraints
+             */
+
+            constraints,
+
+
+            /*
+             * Planner input
+             */
 
             plannerInputs: {
 
@@ -306,16 +510,31 @@ class LandAnalysisEngine {
                 waterResources:
                     wells,
 
-                trees
+                trees,
+
+                houses
 
             }
 
         };
+    const optimizationModel =
+        LandPartitionOptimizer.optimize(
+        analysis
+    );
 
+
+        analysis.optimizer =
+            optimizationModel;
 
         return analysis;
     }
 
+
+    /*
+     * ================================================================
+     * AREA CALCULATION
+     * ================================================================
+     */
 
     calculateArea(
         feature,
@@ -323,44 +542,118 @@ class LandAnalysisEngine {
     ) {
 
         /*
-         * Roads, wells and trees generally don't
-         * represent agricultural area.
+         * These features do NOT represent agricultural land.
          */
 
+        const nonLandTypes = [
+
+            "ROAD",
+
+            "WELL",
+
+            "BOREWELL",
+
+            "TREE",
+
+            "HOUSE",
+
+            "UNKNOWN_POINT"
+
+        ];
+
+
         if (
-            type === "ROAD" ||
-            type === "WELL" ||
-            type === "BOREWELL" ||
-            type === "TREE"
+            nonLandTypes.includes(type)
         ) {
             return 0;
         }
 
+
+        /*
+         * Prefer area already supplied by the KML loader.
+         */
+
+        if (
+            feature.area !== undefined &&
+            feature.area !== null &&
+            Number(feature.area) > 0
+        ) {
+
+            return Number(
+                feature.area
+            );
+
+        }
+
+
+        /*
+         * Only polygons should be passed
+         * to Turf area().
+         */
+
+        const geometryType =
+            feature?.geometry?.type;
+
+
+        const polygonTypes = [
+
+            "Polygon",
+
+            "MultiPolygon"
+
+        ];
+
+
+        if (
+            !polygonTypes.includes(
+                geometryType
+            )
+        ) {
+            return 0;
+        }
+
+
         return Number(
-            feature.area ||
-            feature.calculatedArea ||
             GeometryEngine.areaAcres(
                 feature
-            ) ||
-            0
+            ) || 0
         );
 
     }
 
+
+    /*
+     * ================================================================
+     * SUM AREAS
+     * ================================================================
+     */
 
     sumArea(features) {
 
         return features.reduce(
-            (total, feature) =>
-                total +
-                Number(
-                    feature.calculatedArea || 0
-                ),
+            (
+                total,
+                feature
+            ) => {
+
+                return total +
+                    Number(
+                        feature.calculatedArea ||
+                        0
+                    );
+
+            },
             0
         );
 
     }
 
+
+    /*
+     * ================================================================
+     * PRINT ANALYSIS REPORT
+     * ================================================================
+     */
 
     printReport(analysis) {
 
@@ -376,58 +669,342 @@ class LandAnalysisEngine {
             "======================================"
         );
 
+
+        /*
+         * Area report
+         */
+
         console.table({
 
             "Boundary Acres":
-                analysis.totals.totalBoundaryArea
-                    .toFixed(3),
+                Number(
+                    analysis.totals
+                        .totalBoundaryArea
+                ).toFixed(3),
 
             "Family Acres":
-                analysis.totals.familyArea
-                    .toFixed(3),
+                Number(
+                    analysis.totals
+                        .familyArea
+                ).toFixed(3),
 
             "Existing Share Acres":
-                analysis.totals.existingShareArea
-                    .toFixed(3),
+                Number(
+                    analysis.totals
+                        .existingShareArea
+                ).toFixed(3),
 
             "Undivided Acres":
-                analysis.totals.undividedArea
-                    .toFixed(3),
+                Number(
+                    analysis.totals
+                        .undividedArea
+                ).toFixed(3),
 
             "Other Owner Acres":
-                analysis.totals.otherOwnerArea
-                    .toFixed(3),
+                Number(
+                    analysis.totals
+                        .otherOwnerArea
+                ).toFixed(3),
 
             "Accounted Acres":
-                analysis.totals.accountedArea
-                    .toFixed(3),
+                Number(
+                    analysis.totals
+                        .accountedArea
+                ).toFixed(3),
 
             "Difference Acres":
-                analysis.totals.difference
-                    .toFixed(3)
+                Number(
+                    analysis.totals
+                        .difference
+                ).toFixed(3)
 
         });
 
 
+        /*
+         * Feature counts
+         */
+
         console.log(
-            "Road Access"
+            "======================================"
+        );
+
+        console.log(
+            "FEATURE COUNTS"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+        console.table({
+
+            Boundary:
+                analysis.boundary.length,
+
+            Shares:
+                analysis.shares.length,
+
+            Undivided:
+                analysis.undivided.length,
+
+            OtherOwners:
+                analysis.otherOwners.length,
+
+            Roads:
+                analysis.roads.length,
+
+            Wells:
+                analysis.wells.length,
+
+            Borewells:
+                analysis.borewells.length,
+
+            Trees:
+                analysis.trees.length,
+
+            Houses:
+                analysis.houses.length
+
+        });
+
+        console.log(
+    "======================================"
+);
+
+console.log(
+    "LAND PARTITION OPTIMIZER"
+);
+
+console.log(
+    "======================================"
+);
+
+console.table({
+
+    Status:
+        analysis.optimizer.status,
+
+    "Family Area":
+        analysis.optimizer
+            .target
+            .familyArea
+            .toFixed(3),
+
+    "Target Share":
+        analysis.optimizer
+            .target
+            .targetArea
+            .toFixed(3),
+
+    "Share Count":
+        analysis.optimizer
+            .target
+            .shareCount,
+
+    "Existing Shares":
+        analysis.optimizer
+            .sourceData
+            .existingShareCount,
+
+    "Undivided Parcels":
+        analysis.optimizer
+            .sourceData
+            .undividedParcelCount,
+
+    "Roads":
+        analysis.optimizer
+            .sourceData
+            .roadCount,
+
+    "Wells/Borewells":
+        analysis.optimizer
+            .sourceData
+            .waterResourceCount,
+
+    "Houses":
+        analysis.optimizer
+            .sourceData
+            .houseCount,
+
+    "Trees":
+        analysis.optimizer
+            .sourceData
+            .treeCount
+
+});
+
+
+        /*
+         * Road access
+         */
+
+        console.log(
+            "======================================"
+        );
+
+        console.log(
+            "ROAD ACCESS"
+        );
+
+        console.log(
+            "======================================"
         );
 
         console.table(
             analysis.roadAnalysis.parcels
         );
+        console.table(
+            analysis.optimizer.slots
+        );
 
+
+        /*
+         * Water resources
+         */
 
         console.log(
-            "Water Resources"
+            "======================================"
+        );
+
+        console.log(
+            "WATER RESOURCES"
+        );
+
+        console.log(
+            "======================================"
         );
 
         console.table(
             analysis.waterAnalysis.parcels
         );
 
+
+        /*
+         * Topology
+         */
+
         console.log(
-            "FULL LAND ANALYSIS:",
+            "======================================"
+        );
+
+        console.log(
+            "TOPOLOGY"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+        console.table(
+
+            Object.values(
+                analysis.topology
+                    .adjacencyGraph
+            ).map(
+                item => ({
+
+                    parcel:
+                        item.name,
+
+                    adjacentCount:
+                        item.adjacent.length,
+
+                    adjacent:
+                        item.adjacent.join(", ")
+
+                })
+            )
+
+        );
+
+
+        /*
+         * Constraints
+         */
+
+        console.log(
+            "======================================"
+        );
+
+        console.log(
+            "CONSTRAINTS"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+        console.table({
+
+            "Fixed Boundary":
+                analysis.constraints
+                    .fixed
+                    .boundary
+                    .length,
+
+            "Other Owner Areas":
+                analysis.constraints
+                    .fixed
+                    .otherOwners
+                    .length,
+
+            "Existing Roads":
+                analysis.constraints
+                    .fixed
+                    .roads
+                    .length,
+
+            "Existing Shares":
+                analysis.constraints
+                    .existingShares
+                    .length,
+
+            "Optimizable Undivided":
+                analysis.constraints
+                    .optimizableLand
+                    .length,
+
+            "Water Resources":
+                analysis.constraints
+                    .waterResources
+                    .length,
+
+            "Trees":
+                analysis.constraints
+                    .treeConstraints
+                    .length,
+
+            "Houses":
+                analysis.constraints
+                    .houseConstraints
+                    .length,
+
+            "Landlocked Shares":
+                analysis.constraints
+                    .landlocked
+                    .length
+
+        });
+
+
+        /*
+         * Full object for debugging.
+         */
+
+        console.log(
+            "======================================"
+        );
+
+        console.log(
+            "FULL LAND ANALYSIS"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+        console.log(
             analysis
         );
 
