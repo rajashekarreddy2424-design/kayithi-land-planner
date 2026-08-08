@@ -173,19 +173,22 @@ generateRecursivePlans(
 
 
     return RecursivePartitionEngine
-        .generatePlans({
+    .generatePlans({
 
-            boundary,
+        boundary,
 
-            targetArea,
+        targetArea,
 
-            houses,
+        houses,
 
-            otherOwners,
+        otherOwners,
 
-            wells
+        wells,
 
-        });
+        roads:
+            analysis?.roads || []
+
+    });
 
 }
 evaluateGeometryCandidates(
@@ -565,10 +568,10 @@ evaluateGeometryCandidates(
 
             );  
             const recursivePlans =
-        this.generateRecursivePlans(
-            analysis,
-            model.target.targetArea
-        );     
+    this.generateRecursivePlans(
+        analysis,
+        model.target.targetArea
+    );   
 
     return {
 

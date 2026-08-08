@@ -1044,8 +1044,130 @@ if (
         "BEST 6-SHARE PLAN:",
         bestPlan
     );
+    console.log(
+    "======================================"
+);
+
+console.log(
+    "FINAL SIX SHARE VALIDATION"
+);
+
+console.log(
+    "======================================"
+);
 
 
+const finalRegions =
+    bestPlan?.regions || [];
+
+
+const targetArea =
+    analysis
+        ?.optimizer
+        ?.target
+        ?.targetArea || 0;
+
+
+console.table(
+
+    finalRegions.map(
+        (region, index) => {
+
+            const actualArea =
+                Number(
+                    region.usableArea || 0
+                );
+
+            const difference =
+                actualArea -
+                targetArea;
+
+            const percentageError =
+                targetArea > 0
+                    ? (
+                        Math.abs(
+                            difference
+                        ) /
+                        targetArea
+                    ) * 100
+                    : 0;
+
+
+            return {
+
+                share:
+                    index + 1,
+
+                acres:
+                    actualArea.toFixed(3),
+
+                target:
+                    Number(
+                        targetArea
+                    ).toFixed(3),
+
+                difference:
+                    difference.toFixed(3),
+
+                errorPercent:
+                    percentageError.toFixed(2),
+
+                status:
+                    percentageError <= 1
+                        ? "EXCELLENT"
+                        : percentageError <= 3
+                            ? "GOOD"
+                            : percentageError <= 5
+                                ? "ACCEPTABLE"
+                                : "NEEDS IMPROVEMENT"
+
+            };
+
+        }
+    )
+
+);
+const totalFinalArea =
+    finalRegions.reduce(
+        (
+            total,
+            region
+        ) =>
+            total +
+            Number(
+                region.usableArea || 0
+            ),
+        0
+    );
+
+
+console.log(
+    "Final six-share total acres:",
+    totalFinalArea.toFixed(3)
+);
+
+console.log(
+    "Expected family acres:",
+    Number(
+        analysis
+            ?.optimizer
+            ?.target
+            ?.familyArea || 0
+    ).toFixed(3)
+);
+
+console.log(
+    "Final area difference:",
+    (
+        totalFinalArea -
+        Number(
+            analysis
+                ?.optimizer
+                ?.target
+                ?.familyArea || 0
+        )
+    ).toFixed(3)
+);
     console.table(
 
         bestPlan.regions.map(
@@ -1071,6 +1193,138 @@ if (
                             region.targetArea
                         )
                     ).toFixed(3)
+
+            })
+        )
+
+    );
+
+}
+/*
+ * ============================================================
+ * V2.3 ROAD ACCESS ANALYSIS
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+
+console.log(
+    "V2.3 ROAD ACCESS ANALYSIS"
+);
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.3 INTERNAL ROAD CANDIDATES"
+);
+
+console.log(
+    "======================================"
+);
+
+
+/*
+ * Get the best plan again here.
+ *
+ * We cannot use v23BestPlan from the previous
+ * block because that variable is block-scoped.
+ */
+
+const internalRoadPlans =
+    analysis
+        ?.optimizer
+        ?.recursivePlans;
+
+
+const internalRoadBestPlan =
+    internalRoadPlans
+        ?.plans?.[0];
+
+
+const internalRoadAnalysis =
+    internalRoadBestPlan
+        ?.internalRoadAnalysis;
+
+
+if (
+    !internalRoadAnalysis
+) {
+
+    console.warn(
+        "No internal road analysis available"
+    );
+
+} else {
+
+    console.log(
+        "Candidate Roads:",
+        internalRoadAnalysis
+            .roads
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Rejected Roads:",
+        internalRoadAnalysis
+            .rejectedRoads
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Total Road Length:",
+        Number(
+            internalRoadAnalysis
+                .totalLengthMeters || 0
+        ).toFixed(1),
+        "meters"
+    );
+
+
+    console.log(
+        "Average Road Score:",
+        Number(
+            internalRoadAnalysis
+                .averageScore || 0
+        ).toFixed(2)
+    );
+
+
+    console.table(
+
+        (
+            internalRoadAnalysis
+                .roads || []
+        ).map(
+            road => ({
+
+                share:
+                    road.shareId,
+
+                lengthMeters:
+                    Number(
+                        road.lengthMeters || 0
+                    ).toFixed(1),
+
+                score:
+                    Number(
+                        road.score || 0
+                    ).toFixed(2),
+
+                protectedPenalty:
+                    road.protectedPenalty,
+
+                regionPenalty:
+                    road.regionPenalty,
+
+                valid:
+                    road.valid
 
             })
         )

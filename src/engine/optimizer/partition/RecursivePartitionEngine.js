@@ -3,7 +3,10 @@ import GeometryPartitionEngine
 
 import PartitionRegionEngine
     from "./PartitionRegionEngine";
-
+import GeneratedShareRoadAnalysis
+    from "../../road/GeneratedShareRoadAnalysis";
+import InternalRoadEngine
+    from "../../road/InternalRoadEngine";    
 
 class RecursivePartitionEngine {
 
@@ -980,12 +983,13 @@ class RecursivePartitionEngine {
      */
 
     generatePlans({
-        boundary,
-        targetArea,
-        houses = [],
-        otherOwners = [],
-        wells = []
-    }) {
+    boundary,
+    targetArea,
+    houses = [],
+    otherOwners = [],
+    wells = [],
+    roads = []
+}) {
 
         if (
             !boundary ||
@@ -1112,36 +1116,140 @@ class RecursivePartitionEngine {
         }
 
 
-        const completed =
-            states
-                .filter(
-                    state =>
-                        this.isComplete(
-                            state
-                        )
+       const completed =
+    states
+        .filter(
+            state =>
+                this.isComplete(
+                    state
                 )
-                .map(
-                    state => ({
+        )
+        .map(
+            state => {
 
-                        ...state,
+                const areaScore =
+                    this.calculateFinalScore(
+                        state,
+                        targetArea
+                    );
 
-                        finalScore:
-                            this.calculateFinalScore(
-                                state,
-                                targetArea
-                            )
 
-                    })
-                )
-                .sort(
+                const roadAnalysis =
+                    GeneratedShareRoadAnalysis
+                        .analyzePlan(
+                            state,
+                            roads
+                        );
+
+
+                const roadScore =
+                    GeneratedShareRoadAnalysis
+                        .scorePlan(
+                            roadAnalysis
+                        );
+
+
+                /*
+                 * V2.3 weighting:
+                 *
+                 * Area remains dominant.
+                 * Road access is now introduced.
+                 */
+
+                const finalScore =
                     (
-                        a,
-                        b
-                    ) =>
-                        b.finalScore -
-                        a.finalScore
-                );
+                        areaScore * 0.75
+                    ) +
+                    (
+                        roadScore * 0.25
+                    );
 
+
+                return {
+
+                    ...state,
+
+                    areaScore,
+
+                    roadScore,
+
+                    roadAnalysis,
+
+                    finalScore
+
+                };
+
+            }
+        )
+        .sort(
+            (
+                a,
+                b
+            ) =>
+                b.finalScore -
+                a.finalScore
+        );
+        /*
+ * ============================================================
+ * V2.3 INTERNAL ROAD ANALYSIS
+ * ============================================================
+ */
+
+/*
+ * ============================================================
+ * V2.3 INTERNAL ROAD ANALYSIS
+ * ============================================================
+ */
+
+completed.forEach(
+    plan => {
+
+        const disconnectedRegions =
+            plan.regions.filter(
+                (
+                    region,
+                    index
+                ) => {
+
+                    const share =
+                        plan.roadAnalysis
+                            ?.shares?.[index];
+
+                    return !(
+                        share?.roadConnected
+                    );
+
+                }
+            );
+
+
+        const roadPlan = {
+
+            ...plan,
+
+            regions:
+                disconnectedRegions
+
+        };
+
+
+        plan.internalRoadAnalysis =
+            InternalRoadEngine
+                .generateForPlan({
+
+                    plan:
+                        roadPlan,
+
+                    roads,
+
+                    houses,
+
+                    otherOwners
+
+                });
+
+    }
+);
 
         return {
 
