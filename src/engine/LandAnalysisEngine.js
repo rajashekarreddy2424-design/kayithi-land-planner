@@ -18,9 +18,15 @@ import TopologyEngine
 
 import ConstraintEngine
     from "./constraints/ConstraintEngine";
+
 import LandPartitionOptimizer
     from "./optimizer/LandPartitionOptimizer";
 
+import RoadNetworkEngine
+    from "./road/network/RoadNetworkEngine";   
+
+import RoadCorridorEngine
+    from "./road/network/RoadCorridorEngine";
 
 class LandAnalysisEngine {
 
@@ -1330,6 +1336,254 @@ if (
         )
 
     );
+
+}
+
+/**
+ * V2.4 ROAD ENTRY POINT ANALYSIS
+ */
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.4 ROAD ENTRY POINT ANALYSIS"
+);
+
+console.log(
+    "======================================"
+);
+
+
+const v24Plan =
+    analysis
+        ?.optimizer
+        ?.recursivePlans
+        ?.plans?.[0];
+
+
+let v24RoadEntryAnalysis = null;
+
+
+if (!v24Plan) {
+
+    console.warn(
+        "V2.4: No six-share plan available"
+    );
+
+} else {
+
+    v24RoadEntryAnalysis =
+        RoadNetworkEngine.analyzePlan({
+
+            plan:
+                v24Plan,
+
+            roads:
+                analysis
+                    ?.plannerInputs
+                    ?.existingRoads || []
+
+        });
+
+
+    console.log(
+        "Regions:",
+        v24RoadEntryAnalysis
+            ?.regionCount
+    );
+
+
+    console.log(
+        "Total Entry Candidates:",
+        v24RoadEntryAnalysis
+            ?.totalCandidates
+    );
+
+
+    console.log(
+        "Average Candidates / Region:",
+        Number(
+            v24RoadEntryAnalysis
+                ?.totalCandidates || 0
+        ) /
+        Math.max(
+            1,
+            v24RoadEntryAnalysis
+                ?.regionCount || 1
+        )
+    );
+
+
+    console.table(
+
+        (
+            v24RoadEntryAnalysis
+                ?.regions || []
+        ).map(
+            region => ({
+
+                share:
+                    region.share,
+
+                candidates:
+                    region.candidateCount,
+
+                nearestDistanceMeters:
+                    region.candidates?.[0]
+                        ?.distanceToRegionMeters !== null &&
+                    region.candidates?.[0]
+                        ?.distanceToRegionMeters !== undefined
+                        ? Number(
+                            region.candidates[0]
+                                .distanceToRegionMeters
+                        ).toFixed(1)
+                        : "N/A"
+
+            })
+        )
+
+    );
+
+}
+
+
+/**
+ * ROAD CORRIDOR ANALYSIS
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.4 ROAD CORRIDOR ANALYSIS"
+);
+
+console.log(
+    "======================================"
+);
+
+
+if (
+    !v24RoadEntryAnalysis?.valid
+) {
+
+    console.warn(
+        "V2.4: Road entry analysis unavailable"
+    );
+
+} else {
+
+    /*
+     * Attach region geometry to the analysis
+     * because the entry analysis contains the
+     * candidate points but not the complete
+     * region feature.
+     */
+
+    const corridorInput = {
+
+        ...v24RoadEntryAnalysis,
+
+        regions:
+            v24RoadEntryAnalysis.regions.map(
+                (
+                    item,
+                    index
+                ) => ({
+
+                    ...item,
+
+                    region:
+                        v24Plan
+                            .regions?.[index]
+
+                })
+            )
+
+    };
+
+
+    const corridorAnalysis =
+        RoadCorridorEngine
+            .generateForAnalysis(
+                corridorInput
+            );
+
+
+    const reducedCorridors =
+        RoadCorridorEngine
+            .reduceCandidates(
+                corridorAnalysis,
+                5
+            );
+
+
+    console.log(
+        "Regions:",
+        reducedCorridors
+            ?.regionCount
+    );
+
+
+    console.log(
+        "Total Candidate Corridors:",
+        reducedCorridors
+            ?.totalCorridors
+    );
+
+
+    console.table(
+
+        (
+            reducedCorridors
+                ?.regions || []
+        ).map(
+            region => {
+
+                const best =
+                    region
+                        .corridors?.[0];
+
+
+                return {
+
+                    share:
+                        region.share,
+
+                    corridors:
+                        region.corridorCount,
+
+                    bestLengthMeters:
+                        best
+                            ? Number(
+                                best.lengthMeters
+                            ).toFixed(1)
+                            : "N/A",
+
+                    bestScore:
+                        best
+                            ? Number(
+                                best.score
+                            ).toFixed(2)
+                            : "N/A"
+
+                };
+
+            }
+        )
+
+    );
+
+
+    /*
+     * Keep this available for the next V2.4
+     * stage.
+     */
+
+    analysis.v24RoadCorridorAnalysis =
+        reducedCorridors;
 
 }
         /*
