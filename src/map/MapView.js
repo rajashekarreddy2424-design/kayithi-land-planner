@@ -4,6 +4,8 @@ import "leaflet/dist/leaflet.css";
 import { loadProject } from "./KmlLoader";
 import { updateSummary } from "../components/Sidebar";
 import ProjectManager from "../core/ProjectManager";
+import LandAnalysisEngine
+    from "../engine/LandAnalysisEngine";
 
 export async function createMap(containerId = "map") {
 
@@ -31,6 +33,12 @@ export async function createMap(containerId = "map") {
 
     // Load KML and calculate summary
     const summary = await loadProject(map);
+    const landAnalysis =
+    LandAnalysisEngine.analyze();
+
+    LandAnalysisEngine.printReport(
+    landAnalysis
+    );
 
     // Update Sidebar
     updateSummary(summary);
