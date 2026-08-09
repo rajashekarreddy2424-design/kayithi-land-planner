@@ -41,7 +41,23 @@ import SharedRoadNetworkBuilder
     from "./road/network/SharedRoadNetworkBuilder";  
     
 import SharedRoadNetworkTopologyValidator
-    from "./road/network/SharedRoadNetworkTopologyValidator";    
+    from "./road/network/SharedRoadNetworkTopologyValidator";
+
+import RoadCenterlineEngine
+from "./road/geometry/RoadCenterlineEngine";
+
+import RoadNetworkGeometryEngine
+from "./road/geometry/RoadNetworkGeometryEngine";
+
+import RoadGeometryCleanupEngine
+from "./road/geometry/RoadGeometryCleanupEngine";
+
+import PartitionAccessGeometryEngine
+from "./road/geometry/PartitionAccessGeometryEngine";
+
+import FinalRoadPlanAggregator
+from "./road/final/FinalRoadPlanAggregator";
+
 
 
 class LandAnalysisEngine {
@@ -2706,7 +2722,1019 @@ console.table({
             "======================================"
         );
 
+        /*
+ * ============================================================
+ * V2.6 STEP 1
+ * ROAD CENTERLINE GENERATION
+ * ============================================================
+ */
+
+console.log("======================================");
+console.log("V2.6 ROAD CENTERLINE GENERATION");
+console.log("======================================");
+
+let v26RoadCenterlineAnalysis = null;
+
+const v26BestNetwork =
+    analysis
+        ?.v25SharedRoadNetwork
+        ?.best;
+
+const v26TopologyValidation =
+    analysis
+        ?.v25SharedRoadTopologyValidation;
+
+if (
+    v26BestNetwork &&
+    v26TopologyValidation?.valid
+) {
+
+    v26RoadCenterlineAnalysis =
+        RoadCenterlineEngine.build(
+            v26BestNetwork
+        );
+
+    console.log(
+        "Status:",
+        v26RoadCenterlineAnalysis?.status
+    );
+
+    console.log(
+        "Input Segments:",
+        v26RoadCenterlineAnalysis?.totalSegments
+    );
+
+    console.log(
+        "Centerlines Generated:",
+        v26RoadCenterlineAnalysis?.centerlineCount
+    );
+
+    console.log(
+        "Invalid Segments:",
+        v26RoadCenterlineAnalysis?.invalidSegmentCount
+    );
+
+    console.log(
+        "Total Road Length:",
+        Number(
+            v26RoadCenterlineAnalysis?.totalLengthMeters || 0
+        ).toFixed(2),
+        "meters"
+    );
+
+    console.table(
+        (v26RoadCenterlineAnalysis?.centerlines || [])
+            .map((centerline, index) => ({
+
+                index:
+                    index + 1,
+
+                id:
+                    centerline?.properties?.id,
+
+                regionId:
+                    centerline?.properties?.regionId,
+
+                lengthMeters:
+                    Number(
+                        centerline?.properties?.lengthMeters || 0
+                    ).toFixed(2)
+
+            }))
+    );
+
+} else {
+
+    console.warn(
+        "V2.6: V2.5 best network or topology validation unavailable"
+    );
+}
+
+analysis.v26RoadCenterlineAnalysis =
+    v26RoadCenterlineAnalysis;
+
+/*
+         * Feature counts
+         */
+
         console.log(
+            "======================================"
+        );
+
+        console.log(
+            "FEATURE COUNTS"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+        console.table({
+
+            Boundary:
+                analysis.boundary.length,
+
+            Shares:
+                analysis.shares.length,
+
+            Undivided:
+                analysis.undivided.length,
+
+            OtherOwners:
+                analysis.otherOwners.length,
+
+            Roads:
+                analysis.roads.length,
+
+            Wells:
+                analysis.wells.length,
+
+            Borewells:
+                analysis.borewells.length,
+
+            Trees:
+                analysis.trees.length,
+
+            Houses:
+                analysis.houses.length
+
+        });
+
+        console.log(
+    "======================================"
+);
+
+console.log(
+    "LAND PARTITION OPTIMIZER"
+);
+
+console.log(
+    "======================================"
+);
+
+console.table({
+
+    Status:
+        analysis.optimizer.status,
+
+    "Family Area":
+        analysis.optimizer
+            .target
+            .familyArea
+            .toFixed(3),
+
+    "Target Share":
+        analysis.optimizer
+            .target
+            .targetArea
+            .toFixed(3),
+
+    "Share Count":
+        analysis.optimizer
+            .target
+            .shareCount,
+
+    "Existing Shares":
+        analysis.optimizer
+            .sourceData
+            .existingShareCount,
+
+    "Undivided Parcels":
+        analysis.optimizer
+            .sourceData
+            .undividedParcelCount,
+
+    "Roads":
+        analysis.optimizer
+            .sourceData
+            .roadCount,
+
+    "Wells/Borewells":
+        analysis.optimizer
+            .sourceData
+            .waterResourceCount,
+
+    "Houses":
+        analysis.optimizer
+            .sourceData
+            .houseCount,
+
+    "Trees":
+        analysis.optimizer
+            .sourceData
+            .treeCount
+
+});
+
+
+/*
+ * ============================================================
+ * V2.6 STEP 2
+ * ROAD JUNCTION & NETWORK GEOMETRY
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.6 ROAD JUNCTION & NETWORK GEOMETRY"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v26RoadNetworkGeometryAnalysis =
+    null;
+
+
+const v26CenterlineAnalysis =
+    analysis
+        ?.v26RoadCenterlineAnalysis;
+
+
+if (
+    v26CenterlineAnalysis
+        ?.valid
+) {
+
+    v26RoadNetworkGeometryAnalysis =
+        RoadNetworkGeometryEngine
+            .build(
+                v26CenterlineAnalysis
+            );
+
+
+    console.log(
+        "Status:",
+        v26RoadNetworkGeometryAnalysis
+            ?.status
+    );
+
+
+    console.log(
+        "Nodes:",
+        v26RoadNetworkGeometryAnalysis
+            ?.nodeCount
+    );
+
+
+    console.log(
+        "Junctions:",
+        v26RoadNetworkGeometryAnalysis
+            ?.junctionCount
+    );
+
+
+    console.log(
+        "Entry / Terminal Points:",
+        v26RoadNetworkGeometryAnalysis
+            ?.entryPointCount
+    );
+
+
+    console.log(
+        "Network Segments:",
+        v26RoadNetworkGeometryAnalysis
+            ?.segmentCount
+    );
+
+
+    console.log(
+        "Duplicate Segments:",
+        v26RoadNetworkGeometryAnalysis
+            ?.duplicateSegments
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Total Network Length:",
+        Number(
+            v26RoadNetworkGeometryAnalysis
+                ?.totalLengthMeters || 0
+        ).toFixed(2),
+        "meters"
+    );
+
+
+    console.log(
+        "======================================"
+    );
+
+    console.log(
+        "V2.6 JUNCTIONS"
+    );
+
+    console.log(
+        "======================================"
+    );
+
+
+    console.table(
+        (
+            v26RoadNetworkGeometryAnalysis
+                ?.junctions || []
+        ).map(
+            junction => ({
+
+                id:
+                    junction.id,
+
+                type:
+                    junction.type,
+
+                connections:
+                    junction.segmentCount,
+
+                longitude:
+                    junction.coordinate
+                        ?.[0],
+
+                latitude:
+                    junction.coordinate
+                        ?.[1]
+
+            })
+        )
+    );
+
+
+    console.log(
+        "======================================"
+    );
+
+    console.log(
+        "V2.6 ENTRY / TERMINAL POINTS"
+    );
+
+    console.log(
+        "======================================"
+    );
+
+
+    console.table(
+        (
+            v26RoadNetworkGeometryAnalysis
+                ?.entryPoints || []
+        ).map(
+            entry => ({
+
+                id:
+                    entry.id,
+
+                connections:
+                    entry.segmentCount,
+
+                longitude:
+                    entry.coordinate
+                        ?.[0],
+
+                latitude:
+                    entry.coordinate
+                        ?.[1]
+
+            })
+        )
+    );
+
+
+} else {
+
+    console.warn(
+        "V2.6 Step 2: Centerline analysis is unavailable or invalid"
+    );
+
+}
+
+
+analysis.v26RoadNetworkGeometryAnalysis =
+    v26RoadNetworkGeometryAnalysis;
+
+
+/*
+ * ============================================================
+ * V2.6 STEP 3
+ * ROAD GEOMETRY CLEANUP & VALIDATION
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.6 ROAD GEOMETRY CLEANUP"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v26RoadGeometryCleanupAnalysis =
+    null;
+
+
+const v26NetworkGeometry =
+    analysis
+        ?.v26RoadNetworkGeometryAnalysis;
+
+
+if (
+    v26NetworkGeometry
+        ?.valid
+) {
+
+    v26RoadGeometryCleanupAnalysis =
+        RoadGeometryCleanupEngine
+            .build(
+                v26NetworkGeometry
+            );
+
+
+    console.log(
+        "Status:",
+        v26RoadGeometryCleanupAnalysis
+            ?.status
+    );
+
+
+    console.log(
+        "Input Segments:",
+        v26RoadGeometryCleanupAnalysis
+            ?.inputSegmentCount
+    );
+
+
+    console.log(
+        "Valid Segments:",
+        v26RoadGeometryCleanupAnalysis
+            ?.validSegmentCount
+    );
+
+
+    console.log(
+        "Removed Segments:",
+        v26RoadGeometryCleanupAnalysis
+            ?.removedSegmentCount
+    );
+
+
+    console.log(
+        "Duplicate Segments:",
+        v26RoadGeometryCleanupAnalysis
+            ?.duplicateSegmentCount
+    );
+
+
+    console.log(
+        "Nodes:",
+        v26RoadGeometryCleanupAnalysis
+            ?.nodeCount
+    );
+
+
+    console.log(
+        "Connected Components:",
+        v26RoadGeometryCleanupAnalysis
+            ?.connectedComponents
+    );
+
+
+    console.log(
+        "Covered Shares:",
+        v26RoadGeometryCleanupAnalysis
+            ?.coveredShares
+    );
+
+
+    console.log(
+        "Total Clean Road Length:",
+        Number(
+            v26RoadGeometryCleanupAnalysis
+                ?.totalLengthMeters || 0
+        ).toFixed(2),
+        "meters"
+    );
+
+
+    /*
+     * ----------------------------------------------------------
+     * REMOVED SEGMENTS
+     * ----------------------------------------------------------
+     */
+
+    if (
+        v26RoadGeometryCleanupAnalysis
+            ?.removedSegments
+            ?.length
+    ) {
+
+        console.table(
+            v26RoadGeometryCleanupAnalysis
+                .removedSegments
+        );
+
+    }
+
+
+    /*
+     * ----------------------------------------------------------
+     * DUPLICATES
+     * ----------------------------------------------------------
+     */
+
+    if (
+        v26RoadGeometryCleanupAnalysis
+            ?.duplicateSegments
+            ?.length
+    ) {
+
+        console.table(
+            v26RoadGeometryCleanupAnalysis
+                .duplicateSegments
+        );
+
+    }
+
+
+    /*
+     * ----------------------------------------------------------
+     * CLEAN ROAD SEGMENTS
+     * ----------------------------------------------------------
+     */
+
+    console.log(
+        "======================================"
+    );
+
+    console.log(
+        "V2.6 CLEAN ROAD SEGMENTS"
+    );
+
+    console.log(
+        "======================================"
+    );
+
+
+    console.table(
+        (
+            v26RoadGeometryCleanupAnalysis
+                ?.segments || []
+        ).map(
+            segment => ({
+
+                id:
+                    segment
+                        ?.properties
+                        ?.id,
+
+                regionId:
+                    segment
+                        ?.properties
+                        ?.regionId,
+
+                lengthMeters:
+                    Number(
+                        segment
+                            ?.lengthMeters || 0
+                    ).toFixed(2),
+
+                startNode:
+                    segment
+                        ?.startNodeId ??
+                    "-",
+
+                endNode:
+                    segment
+                        ?.endNodeId ??
+                    "-"
+
+            })
+        )
+    );
+
+
+} else {
+
+    console.warn(
+        "V2.6 Step 3: Network geometry is unavailable or invalid"
+    );
+
+}
+
+
+analysis.v26RoadGeometryCleanupAnalysis =
+    v26RoadGeometryCleanupAnalysis;
+
+
+
+ /*
+ * ============================================================
+ * V2.6 STEP 4
+ * PARTITION ACCESS GEOMETRY
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.6 PARTITION ACCESS GEOMETRY"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v26PartitionAccessAnalysis =
+    null;
+
+
+const v26CleanRoadGeometry =
+    analysis
+        ?.v26RoadGeometryCleanupAnalysis;
+
+
+const actualPartitionRegions =
+    recursivePlans
+        ?.plans?.[0]
+        ?.regions || [];
+
+
+if (
+    v26CleanRoadGeometry
+        ?.valid
+) {
+
+    console.log(
+    "========== V2.6 ACCESS DEBUG =========="
+);
+
+console.log(
+    "V2.4 region source:",
+    actualPartitionRegions
+);
+
+console.log(
+    "V2.6 clean segments:",
+    v26CleanRoadGeometry
+        ?.segments
+        ?.map(
+            segment => ({
+                id:
+                    segment?.properties?.id,
+
+                regionId:
+                    segment?.properties?.regionId,
+
+                coordinates:
+                    segment
+                        ?.geometry
+                        ?.geometry
+                        ?.coordinates
+            })
+        )
+);
+
+v26PartitionAccessAnalysis =
+    PartitionAccessGeometryEngine
+        .build(
+            v26CleanRoadGeometry,
+            actualPartitionRegions
+        );
+
+
+    console.log(
+        "Status:",
+        v26PartitionAccessAnalysis
+            ?.status
+    );
+
+
+    console.log(
+        "Shares:",
+        v26PartitionAccessAnalysis
+            ?.shareCount
+    );
+
+
+    console.log(
+        "Accessible Shares:",
+        v26PartitionAccessAnalysis
+            ?.accessibleShareCount
+    );
+
+
+    console.log(
+        "Inaccessible Shares:",
+        v26PartitionAccessAnalysis
+            ?.inaccessibleShareCount
+    );
+
+
+    console.log(
+        "Access Connectors:",
+        v26PartitionAccessAnalysis
+            ?.accessConnectors
+            ?.length || 0
+    );
+
+
+    console.log(
+        "======================================"
+    );
+
+    console.log(
+        "V2.6 PARTITION ACCESS"
+    );
+
+    console.log(
+        "======================================"
+    );
+
+
+    console.table(
+        (
+            v26PartitionAccessAnalysis
+                ?.shares || []
+        ).map(
+            access => ({
+
+                share:
+                    access.regionId,
+
+                accessible:
+                    access.accessible,
+
+                type:
+                    access.bestAccessType ??
+                    "N/A",
+
+                roadSegment:
+                    access.bestSegmentId ??
+                    "N/A",
+
+                distanceMeters:
+                    access.bestDistanceMeters ===
+                        null
+                        ? "N/A"
+                        : Number(
+                            access.bestDistanceMeters
+                        ).toFixed(2)
+
+            })
+        )
+    );
+
+
+    console.log(
+        "======================================"
+    );
+
+    console.log(
+        "V2.6 FUTURE SHARE-6 ACCESS"
+    );
+
+    console.log(
+        "======================================"
+    );
+
+
+    console.log(
+        v26PartitionAccessAnalysis
+            ?.futureShare6
+    );
+
+
+    if (
+        v26PartitionAccessAnalysis
+            ?.inaccessibleShares
+            ?.length
+    ) {
+
+        console.warn(
+            "V2.6 Shares without access:",
+            v26PartitionAccessAnalysis
+                .inaccessibleShares
+                .map(
+                    access =>
+                        access.regionId
+                )
+        );
+
+    }
+
+} else {
+
+    console.warn(
+        "V2.6 Step 4: Clean road geometry unavailable"
+    );
+
+}
+
+
+analysis.v26PartitionAccessAnalysis =
+    v26PartitionAccessAnalysis;
+
+ /*
+ * ============================================================
+ * V2.6 FINAL ROAD PLAN
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.6 FINAL ROAD PLAN AGGREGATOR"
+);
+
+console.log(
+    "======================================"
+);
+
+
+const v26FinalPartitions =
+    recursivePlans
+        ?.plans?.[0]
+        ?.regions || [];
+
+
+const v26FinalRoadPlan =
+    FinalRoadPlanAggregator
+        .build({
+
+            partitions:
+                v26FinalPartitions,
+
+            cleanupAnalysis:
+                v26RoadGeometryCleanupAnalysis,
+
+            accessAnalysis:
+                v26PartitionAccessAnalysis,
+
+            topologyAnalysis:
+                analysis
+                    ?.v25SharedRoadNetworkTopologyAnalysis ??
+                null
+
+        });
+
+
+analysis.v26FinalRoadPlan =
+    v26FinalRoadPlan;
+
+
+/*
+ * ============================================================
+ * SUMMARY
+ * ============================================================
+ */
+
+console.log(
+    "Status:",
+    v26FinalRoadPlan
+        ?.status
+);
+
+console.log(
+    "Valid:",
+    v26FinalRoadPlan
+        ?.valid
+);
+
+console.log(
+    "Partitions:",
+    v26FinalRoadPlan
+        ?.totals
+        ?.partitionCount
+);
+
+console.log(
+    "Road Segments:",
+    v26FinalRoadPlan
+        ?.totals
+        ?.roadSegmentCount
+);
+
+console.log(
+    "Accessible Shares:",
+    v26FinalRoadPlan
+        ?.totals
+        ?.accessibleShareCount
+);
+
+console.log(
+    "Access Connectors:",
+    v26FinalRoadPlan
+        ?.totals
+        ?.accessConnectorCount
+);
+
+console.log(
+    "Total Road Length:",
+    Number(
+        v26FinalRoadPlan
+            ?.totals
+            ?.totalRoadLengthMeters || 0
+    ).toFixed(2),
+    "meters"
+);
+
+console.log(
+    "Future Share-6:",
+    v26FinalRoadPlan
+        ?.futureShare6
+);
+
+console.log(
+    "Validation:",
+    v26FinalRoadPlan
+        ?.validation
+);
+
+
+/*
+ * Detailed tables
+ */
+
+console.table(
+    v26FinalRoadPlan
+        ?.partitions
+        ?.map(
+            partition => ({
+
+                share:
+                    partition.shareNumber,
+
+                regionId:
+                    partition.regionId,
+
+                acres:
+                    partition.usableArea
+                        .toFixed(3),
+
+                targetAcres:
+                    partition.targetArea
+                        .toFixed(3)
+
+            })
+        )
+);
+
+
+console.table(
+    v26FinalRoadPlan
+        ?.access
+        ?.map(
+            access => ({
+
+                share:
+                    access.shareNumber,
+
+                regionId:
+                    access.regionId,
+
+                accessible:
+                    access.accessible,
+
+                type:
+                    access.accessType ??
+                    "N/A",
+
+                roadSegment:
+                    access.roadSegmentId ??
+                    "N/A",
+
+                distanceMeters:
+                    access.distanceMeters ===
+                        null
+                        ? "N/A"
+                        : Number(
+                            access.distanceMeters
+                        ).toFixed(2)
+
+            })
+        )
+);
+
+        /*
+         * Road access
+         */
+
+        console.log(
+            "======================================"
+        );
+
+console.log(
             "ROAD ACCESS"
         );
 
