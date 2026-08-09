@@ -29,9 +29,20 @@ import RoadCorridorEngine
     from "./road/network/RoadCorridorEngine";
 
 import FutureSubdivisionReserveEngine
-    from "./optimizer/future/FutureSubdivisionReserveEngine";    
+    from "./optimizer/future/FutureSubdivisionReserveEngine";  
+
 import FutureSubdivisionSimulator
-    from "./optimizer/future/FutureSubdivisionSimulator";    
+    from "./optimizer/future/FutureSubdivisionSimulator"; 
+    
+import SharedRoadNetworkOptimizer
+    from "./road/network/SharedRoadNetworkOptimizer";
+
+import SharedRoadNetworkBuilder
+    from "./road/network/SharedRoadNetworkBuilder";  
+    
+import SharedRoadNetworkTopologyValidator
+    from "./road/network/SharedRoadNetworkTopologyValidator";    
+
 
 class LandAnalysisEngine {
 
@@ -1785,6 +1796,794 @@ if (
         reducedCorridors;
 
 }
+
+/*
+ * ============================================================
+ * V2.5 SHARED ROAD NETWORK CANDIDATES
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 SHARED ROAD NETWORK CANDIDATES"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v25SharedRoadAnalysis = null;
+
+
+const v24Corridors =
+    analysis
+        ?.v24RoadCorridorAnalysis;
+
+
+if (
+    !v24Corridors?.valid
+) {
+
+    console.warn(
+        "V2.5: V2.4 corridor analysis unavailable"
+    );
+
+} else {
+
+    v25SharedRoadAnalysis =
+        SharedRoadNetworkOptimizer
+            .analyzePlan(
+                v24Corridors
+            );
+
+
+    console.log(
+        "Status:",
+        v25SharedRoadAnalysis
+            ?.status
+    );
+
+
+    console.log(
+        "Candidate Corridors:",
+        v25SharedRoadAnalysis
+            ?.corridorCount
+    );
+
+
+    console.log(
+        "Corridor Pairs Evaluated:",
+        v25SharedRoadAnalysis
+            ?.pairCount
+    );
+
+
+    console.log(
+        "Potential Shared Pairs:",
+        v25SharedRoadAnalysis
+            ?.sharedPairCount
+    );
+
+
+    console.log(
+        "Shares:",
+        v25SharedRoadAnalysis
+            ?.regionCount
+    );
+
+
+    console.log(
+        "Potential Share Connections:",
+        v25SharedRoadAnalysis
+            ?.regionEdgeCount
+    );
+
+
+    console.log(
+        "Connected Groups:",
+        v25SharedRoadAnalysis
+            ?.connectedGroups
+    );
+
+
+    /*
+     * Show the strongest corridor-to-corridor
+     * sharing opportunities.
+     */
+
+    console.log(
+        "======================================"
+    );
+
+    console.log(
+        "TOP SHARED ROAD OPPORTUNITIES"
+    );
+
+    console.log(
+        "======================================"
+    );
+
+
+    console.table(
+
+        SharedRoadNetworkOptimizer
+            .getBestConnections(
+                v25SharedRoadAnalysis,
+                15
+            )
+            .map(
+                connection => ({
+
+                    shareA:
+                        connection.shareA,
+
+                    shareB:
+                        connection.shareB,
+
+                    entryDistanceMeters:
+                        Number(
+                            connection
+                                .entryDistanceMeters
+                        ).toFixed(1),
+
+                    destinationDistanceMeters:
+                        Number(
+                            connection
+                                .destinationDistanceMeters
+                        ).toFixed(1),
+
+                    sharedScore:
+                        Number(
+                            connection
+                                .sharedScore
+                        ).toFixed(2),
+
+                    reason:
+                        connection.reason
+
+                })
+            )
+
+    );
+
+
+    /*
+     * Store the result for V2.5 Step 2.
+     */
+
+    analysis.v25SharedRoadAnalysis =
+        v25SharedRoadAnalysis;
+
+}
+
+/*
+ * ============================================================
+ * V2.5 STEP 2
+ * SHARED ROAD NETWORK BUILDER
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 SHARED ROAD NETWORK BUILDER"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v25SharedRoadNetwork = null;
+
+
+if (
+    !v24Corridors?.valid
+) {
+
+    console.warn(
+        "V2.5: Cannot build shared network without V2.4 corridors"
+    );
+
+} else {
+
+    v25SharedRoadNetwork =
+        SharedRoadNetworkBuilder
+            .analyzePlan(
+                v24Corridors
+            );
+
+
+    console.log(
+        "Status:",
+        v25SharedRoadNetwork
+            ?.status
+    );
+
+
+    console.log(
+        "Shares:",
+        v25SharedRoadNetwork
+            ?.totalShares
+    );
+
+
+    console.log(
+        "Network Candidates:",
+        v25SharedRoadNetwork
+            ?.candidateCount
+    );
+
+
+    const bestNetwork =
+        v25SharedRoadNetwork
+            ?.best;
+
+
+    if (
+        bestNetwork
+    ) {
+
+        console.log(
+            "Best Network Score:",
+            Number(
+                bestNetwork
+                    .finalScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Coverage Score:",
+            Number(
+                bestNetwork
+                    .coverageScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Length Score:",
+            Number(
+                bestNetwork
+                    .lengthScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Sharing Score:",
+            Number(
+                bestNetwork
+                    .sharingScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Future Share-6 Score:",
+            Number(
+                bestNetwork
+                    .futureShareScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Total Network Length:",
+            Number(
+                bestNetwork
+                    .totalLengthMeters || 0
+            ).toFixed(1),
+            "meters"
+        );
+
+
+        console.log(
+            "Covered Shares:",
+            bestNetwork
+                .coveredShareCount
+        );
+
+
+        console.log(
+            "Shared Entry Groups:",
+            bestNetwork
+                .entryGroups
+                ?.length || 0
+        );
+
+
+        console.log(
+            "Network Segments:",
+            bestNetwork
+                .segments
+                ?.length || 0
+        );
+
+
+        console.table(
+
+            (
+                bestNetwork
+                    .entryGroups || []
+            ).map(
+                group => ({
+
+                    group:
+                        group.id,
+
+                    shares:
+                        group.shares
+                            .join(", "),
+
+                    corridorCount:
+                        group.corridors
+                            .length,
+
+                    shared:
+                        group.shares
+                            .length > 1
+                            ? "YES"
+                            : "NO"
+
+                })
+            )
+
+        );
+
+    }
+    /*
+     * Preserve the result for the next
+     * V2.5 network optimization stage.
+     */
+
+    analysis.v25SharedRoadNetwork =
+        v25SharedRoadNetwork;
+
+}
+
+/*
+ * ============================================================
+ * V2.5 STEP 3
+ * SHARED ROAD NETWORK OPTIMIZATION
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 SHARED ROAD NETWORK OPTIMIZATION"
+);
+
+console.log(
+    "======================================"
+);
+
+
+const optimizedNetwork =
+    v25SharedRoadNetwork;
+
+
+if (
+    optimizedNetwork
+) {
+
+    console.log(
+        "Status:",
+        optimizedNetwork
+            .status
+    );
+
+
+    console.log(
+        "Candidate Networks Generated:",
+        optimizedNetwork
+            .candidateCount
+    );
+
+
+    const bestNetwork =
+        optimizedNetwork
+            .best;
+     console.log(
+    "V2.5 BEST NETWORK RAW:",
+    bestNetwork
+);
+
+console.table(
+    bestNetwork?.segments || []
+);
+
+console.table(
+    bestNetwork?.corridors || []
+);
+
+console.table(
+    bestNetwork?.entryGroups || []
+);       
+    /*
+ * ============================================================
+ * V2.5 STEP 4
+ * SHARED ROAD NETWORK TOPOLOGY VALIDATION
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 SHARED ROAD NETWORK TOPOLOGY"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v25TopologyValidation = null;
+
+
+if (
+    bestNetwork
+) {
+
+    v25TopologyValidation =
+        SharedRoadNetworkTopologyValidator
+            .validate(
+                bestNetwork
+            );
+
+
+    console.log(
+        "Topology Status:",
+        v25TopologyValidation
+            ?.status
+    );
+
+
+    console.log(
+        "Topology Valid:",
+        v25TopologyValidation
+            ?.valid
+    );
+
+
+    console.log(
+        "Covered Shares:",
+        v25TopologyValidation
+            ?.coveredShares
+    );
+
+
+    console.log(
+        "Expected Shares:",
+        v25TopologyValidation
+            ?.expectedShares
+    );
+
+
+    console.log(
+        "Graph Nodes:",
+        v25TopologyValidation
+            ?.graph
+            ?.nodes
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Graph Edges:",
+        v25TopologyValidation
+            ?.graph
+            ?.edges
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Connected Components:",
+        v25TopologyValidation
+            ?.components
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Duplicate Segments:",
+        v25TopologyValidation
+            ?.duplicateSegments
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Isolated Segments:",
+        v25TopologyValidation
+            ?.isolatedSegments
+            ?.length || 0
+    );
+
+
+    console.log(
+        "Future Share-6 Access:",
+        v25TopologyValidation
+            ?.futureShare
+            ?.status
+    );
+
+
+    if (
+        v25TopologyValidation
+            ?.errors
+            ?.length
+    ) {
+
+        console.warn(
+            "V2.5 Topology Errors:",
+            v25TopologyValidation
+                .errors
+        );
+
+    }
+
+
+    if (
+        v25TopologyValidation
+            ?.warnings
+            ?.length
+    ) {
+
+        console.warn(
+            "V2.5 Topology Warnings:",
+            v25TopologyValidation
+                .warnings
+        );
+
+    }
+
+
+    console.table({
+
+        graphExists:
+            v25TopologyValidation
+                ?.checks
+                ?.graphExists,
+
+        allSharesCovered:
+            v25TopologyValidation
+                ?.checks
+                ?.allSharesCovered,
+
+        connected:
+            v25TopologyValidation
+                ?.checks
+                ?.connected,
+
+        noIsolatedSegments:
+            v25TopologyValidation
+                ?.checks
+                ?.noIsolatedSegments,
+
+        noDuplicateSegments:
+            v25TopologyValidation
+                ?.checks
+                ?.noDuplicateSegments,
+
+        futureShareAccessible:
+            v25TopologyValidation
+                ?.checks
+                ?.futureShareAccessible
+
+    });
+
+
+} else {
+
+    console.warn(
+        "V2.5: No best network available for topology validation"
+    );
+
+}analysis.v25SharedRoadTopologyValidation =
+    v25TopologyValidation;
+
+    if (
+        bestNetwork
+    ) {
+
+        console.log(
+            "======================================"
+        );
+
+        console.log(
+            "V2.5 BEST SHARED ROAD NETWORK"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+
+        console.log(
+            "Network:",
+            bestNetwork
+                .id
+        );
+
+
+        console.log(
+            "Final Score:",
+            Number(
+                bestNetwork
+                    .finalScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Coverage Score:",
+            Number(
+                bestNetwork
+                    .coverageScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Length Score:",
+            Number(
+                bestNetwork
+                    .lengthScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Sharing Score:",
+            Number(
+                bestNetwork
+                    .sharingScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Future Share-6 Score:",
+            Number(
+                bestNetwork
+                    .futureShareScore || 0
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Total Road Length:",
+            Number(
+                bestNetwork
+                    .totalLengthMeters || 0
+            ).toFixed(1),
+            "meters"
+        );
+
+
+        console.log(
+            "Covered Shares:",
+            bestNetwork
+                .coveredShareCount
+        );
+
+
+        console.log(
+            "Shared Entry Groups:",
+            bestNetwork
+                .entryGroups
+                ?.length || 0
+        );
+
+
+        console.log(
+            "Road Segments:",
+            bestNetwork
+                .segments
+                ?.length || 0
+        );
+
+
+        console.log(
+            "======================================"
+        );
+
+        console.log(
+            "TOP NETWORK CANDIDATES"
+        );
+
+        console.log(
+            "======================================"
+        );
+
+
+        console.table(
+
+            (
+                optimizedNetwork
+                    .candidates || []
+            )
+                .slice(
+                    0,
+                    10
+                )
+                .map(
+                    (
+                        network,
+                        index
+                    ) => ({
+
+                        rank:
+                            index + 1,
+
+                        network:
+                            network.id,
+
+                        coverage:
+                            Number(
+                                network
+                                    .coverageScore || 0
+                            ).toFixed(2),
+
+                        length:
+                            Number(
+                                network
+                                    .lengthScore || 0
+                            ).toFixed(2),
+
+                        sharing:
+                            Number(
+                                network
+                                    .sharingScore || 0
+                            ).toFixed(2),
+
+                        futureShare6:
+                            Number(
+                                network
+                                    .futureShareScore || 0
+                            ).toFixed(2),
+
+                        totalLengthMeters:
+                            Number(
+                                network
+                                    .totalLengthMeters || 0
+                            ).toFixed(1),
+
+                        finalScore:
+                            Number(
+                                network
+                                    .finalScore || 0
+                            ).toFixed(2)
+
+                    })
+                )
+
+        );
+
+    }
+
+} else {
+
+    console.warn(
+        "V2.5: Shared network optimization unavailable"
+    );
+
+}
+
         /*
          * Feature counts
          */
