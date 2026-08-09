@@ -8,6 +8,9 @@ import GeneratedShareRoadAnalysis
 import InternalRoadEngine
     from "../../road/InternalRoadEngine";    
 
+import PlanBFutureReserveScore
+    from "../future/PlanBFutureReserveScore";
+
 class RecursivePartitionEngine {
 
     constructor() {
@@ -1191,6 +1194,45 @@ class RecursivePartitionEngine {
         );
         /*
  * ============================================================
+ * V2.5 PLAN B FUTURE SUBDIVISION SCORING
+ * ============================================================
+ *
+ * IMPORTANT:
+ *
+ * The existing finalScore is NOT modified.
+ *
+ * This creates a separate Plan B ranking where
+ * Share 6 is treated as a future reserve that
+ * must eventually support five people.
+ */
+
+const planBScored =
+    PlanBFutureReserveScore
+        .scorePlans(
+            completed
+        );
+
+
+/*
+ * Replace completed with the Plan B ranking
+ * only for the Plan B result.
+ *
+ * The original six-share ranking remains
+ * available as planAPlans.
+ */
+
+const planAPlans =
+    completed;
+
+
+const planBPlans =
+    planBScored.plans;
+
+
+const bestPlanB =
+    planBScored.bestPlan;
+        /*
+ * ============================================================
  * V2.3 INTERNAL ROAD ANALYSIS
  * ============================================================
  */
@@ -1251,23 +1293,66 @@ completed.forEach(
     }
 );
 
-        return {
+return {
 
-            status:
-                completed.length > 0
-                    ? "PLANS_GENERATED"
-                    : "NO_COMPLETE_PLAN",
+    status:
+        completed.length > 0
+            ? "PLANS_GENERATED"
+            : "NO_COMPLETE_PLAN",
 
-            plans:
-                completed,
 
-            statesEvaluated:
-                states.length,
+    /*
+     * Existing ranking.
+     *
+     * This is the current six-share approach.
+     * Plan A remains unchanged.
+     */
 
-            totalPlans:
-                completed.length
+    plans:
+        completed,
 
-        };
+
+    /*
+     * Explicit Plan A result.
+     */
+
+    planAPlans:
+        planAPlans,
+
+    bestPlanA:
+        planAPlans[0] || null,
+
+
+    /*
+     * ========================================================
+     * PLAN B
+     * ========================================================
+     *
+     * Plan B is ranked using:
+     *
+     * 80% existing six-share quality
+     * 20% future Share-6 subdivision quality
+     */
+
+    planBPlans,
+
+    bestPlanB,
+
+
+    planBStatus:
+        bestPlanB
+            ? "PLAN_B_GENERATED"
+            : "NO_PLAN_B",
+
+
+    statesEvaluated:
+        states.length,
+
+
+    totalPlans:
+        completed.length
+
+};
 
     }
 

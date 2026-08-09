@@ -28,6 +28,11 @@ import RoadNetworkEngine
 import RoadCorridorEngine
     from "./road/network/RoadCorridorEngine";
 
+import FutureSubdivisionReserveEngine
+    from "./optimizer/future/FutureSubdivisionReserveEngine";    
+import FutureSubdivisionSimulator
+    from "./optimizer/future/FutureSubdivisionSimulator";    
+
 class LandAnalysisEngine {
 
     analyze() {
@@ -1041,6 +1046,200 @@ if (
 
     );
 
+    /*
+ * ============================================================
+ * V2.5 PLAN B FUTURE RESERVE SCORING
+ * ============================================================
+ */
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 PLAN B FUTURE RESERVE SCORING"
+);
+
+console.log(
+    "======================================"
+);
+
+
+const planBPlans =
+    recursivePlans
+        ?.planBPlans || [];
+
+
+const bestPlanB =
+    recursivePlans
+        ?.bestPlanB;
+
+
+console.log(
+    "Plan B Status:",
+    recursivePlans
+        ?.planBStatus
+);
+
+
+console.log(
+    "Plan B Candidates:",
+    planBPlans.length
+);
+
+
+if (
+    bestPlanB
+) {
+
+    console.log(
+        "Best Plan B Score:",
+        Number(
+            bestPlanB
+                .planBFinalScore || 0
+        ).toFixed(2)
+    );
+
+
+    console.log(
+        "Current Plan Score:",
+        Number(
+            bestPlanB
+                .currentScore || 0
+        ).toFixed(2)
+    );
+
+
+    console.log(
+        "Future Reserve Score:",
+        Number(
+            bestPlanB
+                .futureReserveScore || 0
+        ).toFixed(2)
+    );
+
+
+    const future =
+        bestPlanB
+            .futureReserveAnalysis;
+
+
+    console.log(
+        "Reserve Type:",
+        future
+            ?.reserveType
+    );
+
+
+    console.log(
+        "Reserve Pieces:",
+        future
+            ?.pieceCount
+    );
+
+
+    console.log(
+        "Reserve Acres:",
+        Number(
+            future
+                ?.reserveAcres || 0
+        ).toFixed(3)
+    );
+
+
+    console.log(
+        "Future Target / Person:",
+        Number(
+            future
+                ?.futureTargetAreaAcres || 0
+        ).toFixed(3)
+    );
+
+
+    console.log(
+        "Future 5-Way Score:",
+        Number(
+            future
+                ?.simulationScore || 0
+        ).toFixed(2)
+    );
+
+
+    console.log(
+        "Best Future Orientation:",
+        future
+            ?.bestOrientation
+    );
+
+
+    console.table(
+
+        planBPlans
+            .slice(
+                0,
+                10
+            )
+            .map(
+                (
+                    plan,
+                    index
+                ) => ({
+
+                    rank:
+                        index + 1,
+
+                    currentScore:
+                        Number(
+                            plan
+                                .currentScore ||
+                            0
+                        ).toFixed(2),
+
+                    futureReserveScore:
+                        Number(
+                            plan
+                                .futureReserveScore ||
+                            0
+                        ).toFixed(2),
+
+                    planBFinalScore:
+                        Number(
+                            plan
+                                .planBFinalScore ||
+                            0
+                        ).toFixed(2),
+
+                    reserveType:
+                        plan
+                            .futureReserveAnalysis
+                            ?.reserveType ||
+                        "N/A",
+
+                    pieces:
+                        plan
+                            .futureReserveAnalysis
+                            ?.pieceCount ||
+                        0,
+
+                    futureOrientation:
+                        plan
+                            .futureReserveAnalysis
+                            ?.bestOrientation ||
+                        "N/A"
+
+                })
+            )
+
+    );
+
+} else {
+
+    console.warn(
+        "V2.5: No valid Plan B candidate found"
+    );
+
+}
+
 
     const bestPlan =
         recursivePlans.plans[0];
@@ -1872,8 +2071,364 @@ console.table({
         console.log(
             analysis
         );
+    console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 FUTURE SUBDIVISION RESERVE"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v25FutureReserveAnalysis = null;
+
+
+if (
+    !v24Plan
+) {
+
+    console.warn(
+        "V2.5: Six-share plan unavailable"
+    );
+
+} else {
+
+    v25FutureReserveAnalysis =
+        FutureSubdivisionReserveEngine
+            .analyze(
+                v24Plan
+            );
+
+
+    console.log(
+        "Status:",
+        v25FutureReserveAnalysis
+            ?.status
+    );
+
+
+    console.log(
+        "Reserve Share:",
+        v25FutureReserveAnalysis
+            ?.reserveShare
+    );
+
+
+    console.log(
+        "Future People:",
+        v25FutureReserveAnalysis
+            ?.futurePeople
+    );
+
+
+    console.log(
+        "Maximum Reserve Pieces:",
+        v25FutureReserveAnalysis
+            ?.maxReservePieces
+    );
+
+
+    const reserve =
+        v25FutureReserveAnalysis
+            ?.reserve;
+
+
+    if (
+        reserve?.best
+    ) {
+
+        console.log(
+            "Best Reserve Type:",
+            reserve
+                .best
+                .type
+        );
+
+
+        console.log(
+            "Reserve Acres:",
+            Number(
+                reserve
+                    .best
+                    .totalAcres
+            ).toFixed(3)
+        );
+
+
+        console.log(
+            "Future Target / Person:",
+            Number(
+                reserve
+                    .best
+                    .futureTargetAreaAcres
+            ).toFixed(3)
+        );
+
+
+        console.log(
+            "Future Subdivision Score:",
+            Number(
+                reserve
+                    .best
+                    .futureSubdivisionScore
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Contiguity Score:",
+            Number(
+                reserve
+                    .best
+                    .contiguityScore
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Shape Score:",
+            Number(
+                reserve
+                    .best
+                    .shapeScore
+            ).toFixed(2)
+        );
+
+
+        console.table(
+
+            reserve
+                .candidates
+                .map(
+                    candidate => ({
+
+                        type:
+                            candidate.type,
+
+                        pieces:
+                            candidate.pieceCount,
+
+                        acres:
+                            Number(
+                                candidate
+                                    .totalAcres
+                            ).toFixed(3),
+
+                        futureTargetEach:
+                            Number(
+                                candidate
+                                    .futureTargetAreaAcres
+                            ).toFixed(3),
+
+                        shapeScore:
+                            Number(
+                                candidate
+                                    .shapeScore
+                            ).toFixed(2),
+
+                        contiguityScore:
+                            Number(
+                                candidate
+                                    .contiguityScore
+                            ).toFixed(2),
+
+                        futureScore:
+                            Number(
+                                candidate
+                                    .futureSubdivisionScore
+                            ).toFixed(2)
+
+                    })
+                )
+
+        );
 
     }
+
+
+    /*
+     * Keep V2.5 available for the next
+     * optimizer stages.
+     */
+
+    analysis.v25FutureReserveAnalysis =
+        v25FutureReserveAnalysis;
+
+}    
+
+console.log(
+    "======================================"
+);
+
+console.log(
+    "V2.5 FUTURE 5-WAY SIMULATION"
+);
+
+console.log(
+    "======================================"
+);
+
+
+let v25SubdivisionSimulation = null;
+
+
+const reserveFeature =
+    v25FutureReserveAnalysis
+        ?.reserve
+        ?.best
+        ?.pieces?.[0];
+
+
+if (
+    !reserveFeature
+) {
+
+    console.warn(
+        "V2.5: No future reserve geometry available"
+    );
+
+} else {
+
+    v25SubdivisionSimulation =
+        FutureSubdivisionSimulator
+            .simulate(
+                reserveFeature
+            );
+
+
+    console.log(
+        "Status:",
+        v25SubdivisionSimulation
+            ?.status
+    );
+
+
+    console.log(
+        "Reserve Acres:",
+        Number(
+            v25SubdivisionSimulation
+                ?.reserveAcres || 0
+        ).toFixed(3)
+    );
+
+
+    console.log(
+        "Future People:",
+        v25SubdivisionSimulation
+            ?.futurePeople
+    );
+
+
+    console.log(
+        "Target Acres / Person:",
+        Number(
+            v25SubdivisionSimulation
+                ?.targetAreaAcres || 0
+        ).toFixed(3)
+    );
+
+
+    console.log(
+        "Layouts Evaluated:",
+        v25SubdivisionSimulation
+            ?.candidates
+            ?.length || 0
+    );
+
+
+    if (
+        v25SubdivisionSimulation
+            ?.best
+    ) {
+
+        console.log(
+            "Best Orientation:",
+            v25SubdivisionSimulation
+                .best
+                .orientation
+        );
+
+
+        console.log(
+            "Best Score:",
+            Number(
+                v25SubdivisionSimulation
+                    .best
+                    .score
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Area Score:",
+            Number(
+                v25SubdivisionSimulation
+                    .best
+                    .areaScore
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Shape Score:",
+            Number(
+                v25SubdivisionSimulation
+                    .best
+                    .shapeScore
+            ).toFixed(2)
+        );
+
+
+        console.log(
+            "Completeness Score:",
+            Number(
+                v25SubdivisionSimulation
+                    .best
+                    .completenessScore
+            ).toFixed(2)
+        );
+
+
+        console.table(
+
+            v25SubdivisionSimulation
+                .best
+                .pieces
+                .map(
+                    (
+                        piece,
+                        index
+                    ) => ({
+
+                        futureShare:
+                            `S6-${index + 1}`,
+
+                        areaAcres:
+                            Number(
+                                FutureSubdivisionSimulator
+                                    .areaAcres(
+                                        piece
+                                    )
+                            ).toFixed(3)
+
+                    })
+                )
+
+        );
+
+    }
+
+
+    analysis.v25SubdivisionSimulation =
+        v25SubdivisionSimulation;
+
+}
+    }
+    
 
 }
 
